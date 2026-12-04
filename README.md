@@ -75,7 +75,7 @@ cd jjw-ai-skills
 
 | 스킬 | 언제 쓰나 |
 |---|---|
-| [android-device-test](skills/android-device-test/) | adb 로 연결한 폰에서 앱을 확인할 때. 탭하기 전에 앱이 맨 앞인지 보고, 테스트로 바뀐 설정을 원래대로 돌리고, 스크린샷 픽셀로 판정해요. 겪어 본 Android 함정 목록도 들어 있어요. 말로 불러도 돼요 |
+| [android-device-test](skills/android-device-test/) | adb 로 연결한 폰에서 앱을 확인할 때. 탭하기 전에 앱이 맨 앞인지 보고, 테스트하는 동안 폰·맥 소리를 0 으로 두고, 테스트로 바뀐 설정을 원래대로 돌리고, 스크린샷 픽셀로 판정해요. 겪어 본 Android 함정 목록도 들어 있어요. 말로 불러도 돼요 |
 
 ### 플러그인·확장 프로그램 만들기
 

@@ -20,12 +20,14 @@ Preferences DataStore 를 직접 디코드한다 — 처음 보는 맥·세션�
   diff <snapshot.json>            지금과 스냅샷의 차이 (있으면 종료 코드 6)
 
 쓰기 — 사용자가 기기 테스트를 직접 시켰을 때만:
-  restore <snapshot.json> --yes   스냅샷과 다른 값만 되돌린다 (--yes 없으면 계획만 출력)
+  quiet [--check] [--no-mac]      폰 음량 6종을 최소로, 맥 출력을 0·음소거로 (--check 는 확인만, 시끄러우면 6)
+  restore <snapshot.json> --yes   스냅샷과 다른 값만 되돌린다 (--yes 없으면 계획만 출력).
+                                  음량은 올리지 않는다 — 시험 중 소리 0 규칙. 올리려면 --restore-volume
   tap x y --package P             guard 를 통과해야 보낸다
   swipe x1 y1 x2 y2 ms --package P
 
 종료 코드: 0 성공, 1 오류, 2 사용법·기기 미지정, 3 adb 없음, 4 기기 없음,
-           5 가드 실패, 6 스냅샷과 다름(diff·restore 후 남은 차이)
+           5 가드 실패, 6 스냅샷과 다름(diff·restore 후 남은 차이)·quiet --check 에서 소리가 남
 """
 
 import argparse
@@ -81,6 +83,8 @@ SETTINGS = [
 # --package 를 줬을 때 기록하는 appops. 오버레이 앱 테스트에서 가장 자주 바꾼다.
 APPOPS = ["SYSTEM_ALERT_WINDOW"]
 STREAMS = {"music": 3, "ring": 2, "notification": 5, "alarm": 4}
+# quiet 이 최소로 내리는 음량. 통화·시스템은 snapshot 이 기록하지 않는다(되돌릴 일이 없게 늘 최소로 둔다).
+QUIET_STREAMS = {"call": 0, "system": 1, "ring": 2, "music": 3, "alarm": 4, "notification": 5}
 
 
 def die(msg, code=EXIT_ERROR):
@@ -223,12 +227,18 @@ def wakefulness(dev):
     return first(r"mWakefulness=(\w+)", dev.sh("dumpsys power"))
 
 
-def volume(dev, stream):
+def volume_range(dev, stream):
+    """(지금, 최소, 최대). 알람·통화는 기기에 따라 최소가 1 이라 0 으로 못 내린다."""
     for cmd in (f"cmd media_session volume --stream {stream} --get", f"media volume --stream {stream} --get"):
         m = re.search(r"volume is (\d+) in range \[(\d+)\.\.(\d+)\]", dev.sh(cmd))
         if m:
-            return int(m.group(1)), int(m.group(3))
+            return int(m.group(1)), int(m.group(2)), int(m.group(3))
     return None
+
+
+def volume(dev, stream):
+    r = volume_range(dev, stream)
+    return (r[0], r[2]) if r else None
 
 
 def setting(dev, ns, key):
@@ -827,6 +837,18 @@ def current_for(dev, snap):
     return take_snapshot(dev, list(snap.get("app_locales", {})))
 
 
+def lowered_volume(change):
+    """시험 중 소리 0 규칙으로 낮춰 둔 음량 — restore 가 올리지 않고 diff 가 차이로 세지 않는다."""
+    kind, _, old, new = change
+    return kind == "volume" and old is not None and new is not None and new < old
+
+
+def print_held(held):
+    if held:
+        print("음량은 낮춘 채로 둡니다(시험 중 소리 0 규칙, 올리려면 restore --restore-volume): "
+              + ", ".join(f"{k} {new} (원래 {old})" for _, k, old, new in held))
+
+
 def print_changes(changes):
     for kind, key, old, new in changes:
         print(f"  {kind:11s} {key:42s} 원래 {old!r:>14}  지금 {new!r}")
@@ -836,11 +858,15 @@ def cmd_diff(args):
     dev = pick_device(args.serial)
     snap = load_snapshot(args.snapshot, dev)
     changes = snapshot_diff(snap, current_for(dev, snap))
+    held = [c for c in changes if lowered_volume(c)]
+    changes = [c for c in changes if c not in held]
     if not changes:
         print("스냅샷과 같습니다")
+        print_held(held)
         return
     print(f"스냅샷과 다른 값 {len(changes)}개:")
     print_changes(changes)
+    print_held(held)
     sys.exit(EXIT_DIFFERS)
 
 
@@ -848,11 +874,15 @@ def cmd_restore(args):
     dev = pick_device(args.serial)
     snap = load_snapshot(args.snapshot, dev)
     changes = snapshot_diff(snap, current_for(dev, snap))
+    held = [] if args.restore_volume else [c for c in changes if lowered_volume(c)]
+    changes = [c for c in changes if c not in held]
     if not changes:
         print("되돌릴 것이 없습니다")
+        print_held(held)
         return
     print(("되돌립니다" if args.yes else "되돌릴 계획 (--yes 로 실행)") + f" — {len(changes)}개:")
     print_changes(changes)
+    print_held(held)
     if not args.yes:
         return
     for kind, key, old, _ in changes:
@@ -875,12 +905,72 @@ def cmd_restore(args):
         else:
             cmd = f"cmd locale set-app-locales {key} --user current --locales '{old or ''}'"
         dev.sh(cmd)
-    left = snapshot_diff(snap, current_for(dev, snap))
+    left = [c for c in snapshot_diff(snap, current_for(dev, snap))
+            if args.restore_volume or not lowered_volume(c)]
     if left:
         print("되돌리지 못한 값:")
         print_changes(left)
         sys.exit(EXIT_DIFFERS)
     print("스냅샷과 같아졌습니다")
+
+
+# ---------------------------------------------------------------- 소리 0 (폰·맥)
+
+def osascript():
+    return os.environ.get("ANDROID_DEVICE_OSASCRIPT") or "/usr/bin/osascript"
+
+
+def mac_volume():
+    """(출력 음량, 음소거 여부). 맥이 아니거나 읽지 못하면 None."""
+    try:
+        out = subprocess.run([osascript(), "-e", "get volume settings"], capture_output=True, text=True,
+                             timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"output volume:(\w+).*?output muted:(\w+)", out)
+    if not m:
+        return None
+    return (None if m.group(1) == "missing" else int(m.group(1))), m.group(2) == "true"
+
+
+def cmd_quiet(args):
+    dev = pick_device(args.serial)
+    loud = []
+    for name, stream in QUIET_STREAMS.items():
+        r = volume_range(dev, stream)
+        if r and r[0] > r[1] and not args.check:
+            dev.sh(f"cmd media_session volume --stream {stream} --set {r[1]}")
+            r = volume_range(dev, stream)
+        if r is None:
+            loud.append(f"폰 {name} 음량을 읽지 못함")
+            print(f"폰 {name:12s} 읽지 못함")
+            continue
+        cur, low, _ = r
+        note = f" (이 기기의 최소 {low} — 소리를 막으려면 방해 금지·진동 끄기)" if cur == low and low > 0 else ""
+        print(f"폰 {name:12s} {cur}{note}")
+        if cur > low:
+            loud.append(f"폰 {name} {cur}")
+    if args.no_mac:
+        print("맥          건너뜀 (--no-mac)")
+    elif sys.platform != "darwin":
+        print("맥          맥이 아니라 건너뜀")
+    else:
+        mv = mac_volume()
+        if mv and (mv[0] not in (0, None) or not mv[1]) and not args.check:
+            subprocess.run([osascript(), "-e", "set volume output volume 0", "-e", "set volume with output muted"],
+                           capture_output=True, text=True, timeout=10)
+            mv = mac_volume()
+        if mv is None:
+            loud.append("맥 음량을 읽지 못함")
+            print("맥          읽지 못함")
+        else:
+            print(f"맥          출력 {mv[0]} · 음소거 {'켬' if mv[1] else '끔'}")
+            if mv[0] not in (0, None) or not mv[1]:
+                loud.append(f"맥 출력 {mv[0]}, 음소거 {'켬' if mv[1] else '끔'}")
+    if loud:
+        print(("소리가 날 수 있습니다: " if args.check else "다 낮추지 못했습니다: ") + "; ".join(loud))
+        sys.exit(EXIT_DIFFERS)
+    print("소리 0 입니다" if args.check else "소리를 0(최소)으로 맞췄습니다")
 
 
 # ---------------------------------------------------------------- 입력 (가드 필수)
@@ -959,9 +1049,13 @@ def main():
     sp.add_argument("--in-repo", action="store_true")
     sp = add("diff", cmd_diff, "스냅샷과 지금 비교")
     sp.add_argument("snapshot")
-    sp = add("restore", cmd_restore, "스냅샷으로 되돌리기 (--yes 필요)")
+    sp = add("restore", cmd_restore, "스냅샷으로 되돌리기 (--yes 필요, 낮춘 음량은 그대로)")
     sp.add_argument("snapshot")
     sp.add_argument("--yes", action="store_true")
+    sp.add_argument("--restore-volume", action="store_true", help="낮춰 둔 음량도 스냅샷 값으로 올린다 (사용자가 원할 때만)")
+    sp = add("quiet", cmd_quiet, "폰 음량을 최소로, 맥을 0·음소거로 (시험 전·후 필수)")
+    sp.add_argument("--check", action="store_true", help="바꾸지 않고 확인만 (소리가 날 수 있으면 6)")
+    sp.add_argument("--no-mac", action="store_true", help="맥 음량은 건드리지 않음")
     sp = add("tap", cmd_tap, "가드 통과 후 탭")
     sp.add_argument("x", type=int)
     sp.add_argument("y", type=int)

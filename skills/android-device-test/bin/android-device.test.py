@@ -79,8 +79,9 @@ def shell(cmd):
     elif a[:3] == ["cmd", "media_session", "volume"]:
         stream = a[a.index("--stream") + 1]
         if "--get" in a:
-            v, mx = S["volume"][stream]
-            return f"volume is {v} in range [0..{mx}]\n"
+            v, mx = S["volume"][stream][:2]
+            mn = S["volume"][stream][2] if len(S["volume"][stream]) > 2 else 0
+            return f"volume is {v} in range [{mn}..{mx}]\n"
         S["volume"][stream][0] = int(a[a.index("--set") + 1])
     elif a[:3] == ["cmd", "uimode", "night"]:
         if len(a) == 3:
@@ -201,7 +202,7 @@ def default_state():
             "global:zen_mode": "0",
             "global:low_power": "0",
         },
-        "volume": {"3": [8, 15], "2": [5, 15], "5": [5, 15], "4": [7, 15]},
+        "volume": {"3": [8, 15], "2": [5, 15], "5": [5, 15], "4": [7, 15], "0": [13, 15, 1], "1": [3, 15]},
         "night": "yes",
         "appops": {f"{PKG}:SYSTEM_ALERT_WINDOW": "allow"},
         "perms": {PKG: {"android.permission.POST_NOTIFICATIONS": True, "android.permission.CAMERA": False}},
@@ -220,6 +221,26 @@ class FakeDev:
         return self.table.get(cmd, "")
 
 
+# 가짜 osascript — 진짜 맥 음량을 건드리지 않는다. mac.json 에 음량·음소거를 두고 받은 인자를 osa.jsonl 에 남긴다.
+FAKE_OSA = r'''
+import json, os, sys
+D = os.environ["FAKE_ADB_DIR"]
+P = os.path.join(D, "mac.json")
+M = json.load(open(P)) if os.path.exists(P) else {"volume": 25, "muted": False}
+with open(os.path.join(D, "osa.jsonl"), "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+scripts = [sys.argv[i + 1] for i, a in enumerate(sys.argv[1:-1], 1) if a == "-e"]
+for sc in scripts:
+    if sc == "get volume settings":
+        print(f"output volume:{M['volume']}, input volume:50, alert volume:100, output muted:{str(M['muted']).lower()}")
+    elif sc.startswith("set volume output volume "):
+        M["volume"] = int(sc.rsplit(" ", 1)[1])
+    elif sc == "set volume with output muted":
+        M["muted"] = True
+json.dump(M, open(P, "w"))
+'''
+
+
 class ToolCase(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(prefix="android-device-test-")
@@ -232,6 +253,10 @@ class ToolCase(unittest.TestCase):
         with open(self.adb, "w") as f:
             f.write(f"#!{sys.executable} -I\n" + FAKE_ADB)
         os.chmod(self.adb, 0o755)
+        self.osa = os.path.join(self.dir, "bin", "osascript")
+        with open(self.osa, "w") as f:
+            f.write(f"#!{sys.executable} -I\n" + FAKE_OSA)
+        os.chmod(self.osa, 0o755)
         self.state = default_state()
         self.save_state()
 
@@ -249,9 +274,10 @@ class ToolCase(unittest.TestCase):
     def run_tool(self, *args, adb=None, env=None):
         e = {"PATH": f"{os.path.dirname(self.adb)}:{SYS_PATH}", "HOME": self.path("home"),
              "TMPDIR": self.path("out"), "FAKE_ADB_DIR": self.fake_dir, "LANG": "en_US.UTF-8",
-             "PYTHONIOENCODING": "utf-8", "ANDROID_ADB": adb or self.adb}
+             "PYTHONIOENCODING": "utf-8", "ANDROID_ADB": adb or self.adb, "ANDROID_DEVICE_OSASCRIPT": self.osa}
         e.update(env or {})
         assert e["ANDROID_ADB"] != "" and os.path.dirname(e["ANDROID_ADB"]) == os.path.dirname(self.adb)
+        assert e["ANDROID_DEVICE_OSASCRIPT"] == self.osa   # 진짜 맥 음량을 건드리지 않게
         return subprocess.run([sys.executable, "-I", TOOL, *args], cwd=self.dir, env=e,
                               capture_output=True, text=True, timeout=60)
 
@@ -570,6 +596,58 @@ class GuardCliTest(ToolCase):
                     self.assertTrue(all(c.startswith("dumpsys ") for c in self.shell_cmds()), self.shell_cmds())
 
 
+# ---------------------------------------------------------------- quiet (폰·맥 소리 0)
+
+class QuietTest(ToolCase):
+    def mac(self):
+        with open(os.path.join(self.fake_dir, "mac.json")) as f:
+            return json.load(f)
+
+    def set_mac(self, volume, muted):
+        with open(os.path.join(self.fake_dir, "mac.json"), "w") as f:
+            json.dump({"volume": volume, "muted": muted}, f)
+
+    def test_quiet_sets_every_stream_to_its_minimum_and_mutes_mac(self):
+        self.set_mac(25, False)
+        p = self.run_tool("quiet")
+        self.assertExit(p, 0)
+        vol = self.load_state()["volume"]
+        self.assertEqual({k: v[0] for k, v in vol.items()}, {"3": 0, "2": 0, "5": 0, "4": 0, "0": 1, "1": 0})
+        self.assertIn("이 기기의 최소 1", p.stdout)                      # 통화는 1 이 바닥
+        self.assertEqual(self.mac(), {"volume": 0, "muted": True})
+        self.assertIn("소리를 0(최소)으로 맞췄습니다", p.stdout)
+
+    def test_quiet_check_changes_nothing_and_fails_when_loud(self):
+        self.set_mac(25, False)
+        p = self.run_tool("quiet", "--check")
+        self.assertExit(p, 6)
+        self.assertIn("소리가 날 수 있습니다", p.stdout)
+        self.assertEqual(self.writes(), [])
+        self.assertEqual(self.mac(), {"volume": 25, "muted": False})
+
+    def test_quiet_check_passes_after_quiet(self):
+        self.run_tool("quiet")
+        p = self.run_tool("quiet", "--check")
+        self.assertExit(p, 0)
+        self.assertIn("소리 0 입니다", p.stdout)
+
+    def test_quiet_no_mac_leaves_mac_alone(self):
+        self.set_mac(25, False)
+        p = self.run_tool("quiet", "--no-mac")
+        self.assertExit(p, 0)
+        self.assertEqual(self.mac(), {"volume": 25, "muted": False})
+
+    def test_quiet_reports_stream_it_cannot_lower(self):
+        s = self.load_state()
+        s["shell"]["cmd media_session volume --stream 3 --set 0"] = ""    # 기기가 내리기를 무시
+        s["shell"]["cmd media_session volume --stream 3 --get"] = "volume is 8 in range [0..15]\n"
+        self.state = s
+        self.save_state()
+        p = self.run_tool("quiet")
+        self.assertExit(p, 6)
+        self.assertIn("폰 music 8", p.stdout)
+
+
 # ---------------------------------------------------------------- snapshot / diff / restore
 
 class SnapshotTest(ToolCase):
@@ -631,7 +709,8 @@ class SnapshotTest(ToolCase):
         self.mutate()
         p = self.run_tool("diff", out)
         self.assertExit(p, 6)
-        self.assertIn("스냅샷과 다른 값 11개", p.stdout)
+        self.assertIn("스냅샷과 다른 값 10개", p.stdout)
+        self.assertIn("음량은 낮춘 채로 둡니다", p.stdout)   # 미디어 8 → 0 은 차이로 세지 않는다
         self.assertEqual(self.writes(), [])
 
     def test_restore_plan_without_yes_sends_nothing(self):
@@ -640,7 +719,7 @@ class SnapshotTest(ToolCase):
         self.clear_log()
         p = self.run_tool("restore", out)
         self.assertExit(p, 0)
-        self.assertIn("되돌릴 계획 (--yes 로 실행) — 11개", p.stdout)
+        self.assertIn("되돌릴 계획 (--yes 로 실행) — 10개", p.stdout)
         self.assertEqual(self.writes(), [])
         self.assertEqual(self.load_state(), self.state)
 
@@ -656,7 +735,6 @@ class SnapshotTest(ToolCase):
             f"settings put secure enabled_accessibility_services '{PKG}/{PKG}.Svc'",
             "settings put secure accessibility_enabled '1'",
             "settings delete system show_touches",
-            "cmd media_session volume --stream 3 --set 8",
             "cmd uimode night yes",
             f"cmd locale set-app-locales {PKG} --user current --locales ''",
             f"cmd appops set {PKG} SYSTEM_ALERT_WINDOW allow",
@@ -664,9 +742,33 @@ class SnapshotTest(ToolCase):
             f"pm revoke {PKG} android.permission.CAMERA",
             f"cmd deviceidle whitelist +{PKG}",
         ])
+        self.assertIn("음량은 낮춘 채로 둡니다", p.stdout)
+        self.assertEqual(self.load_state()["volume"]["3"][0], 0)   # 소리 0 규칙: 미디어를 다시 올리지 않는다
         p = self.run_tool("diff", out)
         self.assertExit(p, 0)
         self.assertEqual(self.load_state()["settings"], default_state()["settings"])
+
+    def test_restore_volume_flag_raises_volume_back(self):
+        out, _ = self.snapshot()
+        self.mutate()
+        self.clear_log()
+        p = self.run_tool("restore", out, "--yes", "--restore-volume")
+        self.assertExit(p, 0)
+        self.assertIn("cmd media_session volume --stream 3 --set 8", self.writes())
+        self.assertEqual(self.load_state()["volume"]["3"][0], 8)
+
+    def test_restore_lowers_volume_that_went_up(self):
+        out, _ = self.snapshot()
+        s = self.load_state()
+        s["volume"]["2"][0] = 12          # 시험 중 벨이 올라감 — 낮추는 건 되돌린다
+        self.state = s
+        self.save_state()
+        p = self.run_tool("diff", out)
+        self.assertExit(p, 6)
+        self.clear_log()
+        p = self.run_tool("restore", out, "--yes")
+        self.assertExit(p, 0)
+        self.assertEqual(self.writes(), ["cmd media_session volume --stream 2 --set 5"])
 
     def test_restore_nothing_to_do(self):
         out, _ = self.snapshot()

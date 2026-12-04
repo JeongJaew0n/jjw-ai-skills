@@ -2,8 +2,8 @@
 name: android-device-test
 description: |
   adb 로 연결된 Android 실기기에서 앱 동작을 확인하는 절차와 보조 스크립트, 그리고 실기기에서
-  겪은 Android 함정 색인. 탭 전 최상단 앱 확인, 기기 설정 스냅샷·원복, 스크린샷 픽셀 판정,
-  DataStore 읽기를 스크립트로 한다.
+  겪은 Android 함정 색인. 탭 전 최상단 앱 확인, 시험 중 폰·맥 소리 0, 기기 설정 스냅샷·원복,
+  스크린샷 픽셀 판정, DataStore 읽기를 스크립트로 한다.
   다음 상황에서 사용한다 — 사용자가 `/android-device-test` 로 부를 때; "기기에서 확인해",
   "폰에서 테스트해", "폰 연결해 놨어" 처럼 Android 실기기 테스트를 말할 때; adb·무선 디버깅으로
   기기에 붙어 작업할 때; 기기 스크린샷으로 화면을 판정할 때; 실기기에서 본 동작이 코드에서 기대한
@@ -39,12 +39,13 @@ $D datastore <pkg> [키...]              # Preferences DataStore 디코드 (debu
 $D snapshot [out.json] --package <pkg>  # 되돌릴 설정 기록
 $D diff <snapshot.json>                 # 지금과 다르면 목록 + 종료 코드 6
 
-$D restore <snapshot.json> [--yes]      # 다른 값만 되돌림. --yes 없으면 계획만 출력
+$D quiet [--check] [--no-mac]           # 폰 음량 6종을 최소로, 맥 출력 0·음소거. --check 는 확인만(소리 나면 6)
+$D restore <snapshot.json> [--yes]      # 다른 값만 되돌림. --yes 없으면 계획만 출력. 낮춘 음량은 올리지 않음
 $D tap x y --package <pkg>              # guard 통과해야 보냄
 $D swipe x1 y1 x2 y2 ms --package <pkg>
 ```
 
-종료 코드: 0 성공 · 1 오류 · 2 사용법·기기 미지정(여러 대면 `-s <serial>`) · 3 adb 없음 · 4 기기 없음 · 5 가드 실패 · 6 스냅샷과 다름.
+종료 코드: 0 성공 · 1 오류 · 2 사용법·기기 미지정(여러 대면 `-s <serial>`) · 3 adb 없음 · 4 기기 없음 · 5 가드 실패 · 6 스냅샷과 다름·`quiet --check` 에서 소리가 남.
 **3·4 가 나오면 거기서 멈춰.** 기기가 없으면 할 수 있는 게 없어. 사용자에게 연결 상태를 알리고 물러나.
 
 ## 타협 불가 가드레일
@@ -55,7 +56,7 @@ $D swipe x1 y1 x2 y2 ms --package <pkg>
 |---|---|
 | 알아서 불렸을 때 | references 읽기, `devices`, `state` |
 | 사용자가 기기를 보라고 했을 때 ("확인해 봐", "화면 어때") | 위 + `shot`·`px`·`stats`·`crop`·`ui`·`datastore`·`snapshot`·`diff`. 화면 내용과 앱 데이터를 가져오는 일이라 요청이 있어야 해. `ui` 는 덤프하는 몇 초 동안 접근성 서비스(TalkBack 포함)를 꺼 — 사용자가 TalkBack 을 쓰는 중이면 먼저 말해 |
-| 사용자가 기기 테스트를 직접 시켰을 때 | 위 + `tap`·`swipe`·`input`, `restore --yes`, 테스트 대상 앱의 `adb install -r`·`am start`·`am force-stop`, `settings put`(**snapshot 이 기록하는 키만**), 테스트 대상 앱의 `pm grant`/`revoke`·`appops set` |
+| 사용자가 기기 테스트를 직접 시켰을 때 | 위 + `quiet`, `tap`·`swipe`·`input`, `restore --yes`, 테스트 대상 앱의 `adb install -r`·`am start`·`am force-stop`, `settings put`(**snapshot 이 기록하는 키만**), 테스트 대상 앱의 `pm grant`/`revoke`·`appops set` |
 | 확인받은 뒤에만 | `pm clear`, `uninstall`, 앱 데이터 삭제, `install -d`(다운그레이드)·`install -g`(모든 권한), 다른 앱 `force-stop`, snapshot 밖의 `settings put`, 기기 언어 변경, 무선 adb 페어링·`adb connect`·`adb tcpip`, 재부팅, 화면을 잠그는 동작 |
 | 하지 마 | `adb kill-server`. 같은 adb 서버를 쓰는 다른 세션의 작업까지 끊어. 필요하면 명령만 알려 주고 사용자가 하게 해 |
 
@@ -64,7 +65,11 @@ $D swipe x1 y1 x2 y2 ms --package <pkg>
 - **테스트를 시작하면 먼저 `snapshot`, 끝나면 `restore` → `diff` 가 비었는지까지 확인해.** 원복을 못 한 값이 있으면 무엇인지 사용자에게 그대로 말해.
 - **`install -r` 전후에 snapshot·diff 를 돌려.** 재설치하면 접근성 서비스·알림 접근이 조용히 꺼져.
 - **서명이 달라 설치가 실패하면 멈춰.** uninstall 로 넘어가지 마. 사용자가 쓰던 스토어판 앱이 데이터째 지워져.
-- **소리·진동이 나는 시험(알람·알림·벨)은 알람 음량 0·진동 끈 채로 해.** `snapshot` 을 먼저 찍고 음량을 0 으로 내린 뒤 시험하고, 끝나면 `restore` 로 되돌려. 진동은 snapshot 이 기록하지 않으니, 앱 안의 진동 옵션을 끄거나 기기 진동 설정을 바꿨다면 바꾸기 전 값을 적어 두고 직접 되돌려. 사용자가 옆에 있는 밤에 시험 알람이 소리 나게 울린 적이 있어.
+- **시험 중에는 폰과 맥 둘 다 무조건 소리 0.** 시험 종류와 상관없이 지켜. 첫 조작 전에 `quiet`, 끝난 뒤(`restore` 다음)에 `quiet --check` 가 0 이어야 해.
+  - `quiet` 은 폰 음량 6종(통화·시스템·벨·미디어·알람·알림)을 기기의 최소로, 맥 출력을 0·음소거로 맞춰. 알람·통화는 기기에 따라 최소가 1 이라 0 이 안 돼. 그러면 알람이 울리는 시험은 방해 금지를 켜거나 진동을 꺼서 막아. 진동은 snapshot 이 기록하지 않으니 바꾸기 전 값을 적어 두고 직접 되돌려.
+  - `restore` 는 낮춘 음량을 올리지 않아. **시험이 끝나도 음량은 0 으로 둬.** 올리는 건 사용자가 원할 때만 `--restore-volume` 으로 해.
+  - 맥에서 소리 나는 것(브라우저 미리보기, 영상, `say`, 알림 소리)도 같아. 맥을 건드리면 안 되는 상황이면 `--no-mac` 을 쓰고 그 이유를 보고해.
+  - 사용자가 옆에 있는 밤에 시험 알람이 소리 나게 울린 적이 있어. 2026-12 에는 다른 세션이 스냅샷을 되돌리면서 통화 음량을 13 으로 다시 올린 적도 있어. 사용자 지시: "테스트 시 폰·맥 무조건 소리 0".
 - **기능을 켜기 전에 부작용 있는 앱 설정부터 읽어** (`datastore`). 예: "켜면 볼륨을 0 으로" 같은 옵션이 켜져 있으면 테스트 한 번에 사용자 볼륨이 0 이 돼.
 - **스크린샷·스냅샷·덤프를 저장소 안에 두지 마.** 사용자 화면 내용과 기기 정보가 커밋돼. 스크립트가 git 작업 트리 안이면 거부해. `--in-repo` 는 사용자가 그걸 원한다고 말했을 때만 써.
 - 기기 시리얼, 무선 adb 주소·포트·페어링 코드를 문서·커밋에 적지 마. 실행할 때 `devices` 로 알아내.
@@ -73,11 +78,11 @@ $D swipe x1 y1 x2 y2 ms --package <pkg>
 
 1. `devices` → 기기가 하나인지, `device` 상태인지. `unauthorized` 면 폰에서 "USB 디버깅 허용" 을 눌러야 해.
 2. `state --package <pkg>` → 잠금·화면 상태, 최상단 앱, 회전이 0(세로)인지.
-3. `snapshot --package <pkg>` → 스냅샷 경로를 기억해 둬.
+3. `snapshot --package <pkg>` → 스냅샷 경로를 기억해 둬. 이어서 `quiet` → 폰·맥 소리 0.
 4. 앱의 저장된 설정을 읽어(`datastore <pkg>`). 테스트에 영향을 주거나 사용자 상태를 바꾸는 옵션이 있는지 봐.
 5. 조작: `ui --find`/`--switch-near` 로 좌표를 찾고 `tap --package`. **누를 때마다 다시 덤프해.** 하나를 바꾸면 목록이 접히거나 밀려서 다음 좌표가 틀려. 누르기 전에 `shot` 으로 그 좌표에 그 요소가 있는지 확인해. uiautomator 는 덤프하는 동안 접근성 서비스를 꺼서, 그 서비스에 따라 화면이 바뀌는 앱이면 덤프 좌표가 실제 화면과 통째로 달라.
 6. 판정: 아래 표대로.
-7. `restore <snapshot> --yes` → `diff <snapshot>` 가 "스냅샷과 같습니다" 인지.
+7. `restore <snapshot> --yes` → `diff <snapshot>` 가 "스냅샷과 같습니다" 인지 → `quiet --check` 가 0 인지(음량은 0 으로 둔 채).
 8. 보고할 때 **무엇으로 확인했는지**를 같이 말해(픽셀인지, 창 목록인지, 사람 눈이 필요한지).
 
 ## 무엇으로 판정하나
