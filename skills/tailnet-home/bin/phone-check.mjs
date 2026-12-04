@@ -3,6 +3,7 @@
 // trip over: sideways scrolling, errors and failed loads (an absolute path breaks under /apps/<id>/), things too small to
 // tap, text too small to read, whether the page follows dark mode. It opens the page and looks, never clicks, and blocks
 // every request the page makes that is not GET/HEAD/OPTIONS (a page that saves on load must not write while it is checked).
+// Requests to the page's own origin carry X-Home-Test: 1, so the home does not count the check as a visit.
 // It cannot stop an app that changes state on a GET (gisa makes today's quiz set when its home is opened, for one).
 //
 //   node phone-check.mjs <id | url | --all> [--out <folder>] [--wait <ms>] [--skip id,id]
@@ -52,6 +53,11 @@ if (target === '--all') {
   process.exit(worst);
 }
 const URL_ = /^https?:\/\//.test(target) ? target : `http://localhost:${process.env.TAILNET_HOME_PORT || 8700}/apps/${target}/`;
+// Requests to the checked page's own origin say they are a check (X-Home-Test: 1): the home's dashboard leaves them
+// out of its counts (~/my/Dev/home, docs/plans/dashboard). Other origins get the request as the page made it.
+const ORIGIN = new URL(URL_).origin;
+const marked = r => { try { if (new URL(r.url).origin !== ORIGIN) return {}; } catch { return {}; }
+  return { headers: Object.entries({ ...r.headers, 'X-Home-Test': '1' }).map(([name, value]) => ({ name, value })) }; };
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 if (!fs.existsSync(CHROME)) { console.error(`Chrome 이 없습니다: ${CHROME} (CHROME 환경 변수로 바꿀 수 있음)`); process.exit(2); }
 fs.mkdirSync(OUT, { recursive: true });
@@ -77,7 +83,7 @@ fromChrome.on('data', chunk => {
     else if (m.method === 'Fetch.requestPaused') {         // writes never leave the browser; reads go on
       const p = m.params, read = ['GET', 'HEAD', 'OPTIONS'].includes(p.request.method);
       if (!read) blocked++;
-      send(read ? 'Fetch.continueRequest' : 'Fetch.failRequest', read ? { requestId: p.requestId }
+      send(read ? 'Fetch.continueRequest' : 'Fetch.failRequest', read ? { requestId: p.requestId, ...marked(p.request) }
         : { requestId: p.requestId, errorReason: 'BlockedByClient' }, m.sessionId).catch(() => {});
     } else if (m.method) events.push(m);
   }

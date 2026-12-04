@@ -38,13 +38,16 @@ const PAGES = {
   '/abs.html': head() + '<p>절대경로</p><script src="/missing.js"></script>',
   '/nameless.html': head() + '<button style="min-height:48px;min-width:48px"><svg width="20" height="20"></svg></button>',
   '/placeholder.html': head() + '<textarea placeholder="모르는 점을 적어 주세요" style="min-height:48px;width:200px"></textarea>',
+  '/cookie.html': head() + '<p>쿠키</p><script>fetch("/after-cookie.txt")</script>',
 };
-const seen = [];
+const seen = [], marks = {};
 const server = http.createServer((req, res) => {
   seen.push(`${req.method} ${req.url}`);
-  const body = PAGES[req.url] ?? (req.url === '/ok.txt' ? 'ok' : null);
+  marks[req.url] = [req.headers['x-home-test'], req.headers.cookie];   // the check mark, and a cookie set by /cookie.html
+  const body = PAGES[req.url] ?? (req.url === '/ok.txt' || req.url === '/after-cookie.txt' ? 'ok' : null);
   if (body === null) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { 'Content-Type': req.url.endsWith('.txt') ? 'text/plain' : 'text/html; charset=utf-8' });
+  res.writeHead(200, { 'Content-Type': req.url.endsWith('.txt') ? 'text/plain' : 'text/html; charset=utf-8',
+    ...(req.url === '/cookie.html' ? { 'Set-Cookie': 'k=v; Path=/; SameSite=Strict' } : {}) });
   res.end(body);
 });
 await new Promise(r => server.listen(0, '::1', r));
@@ -91,6 +94,8 @@ ok(/✓/.test(r['/write.html'].errors) && /쓰기 요청 2개/.test(r['/write.ht
 ok(/✗.*404 \/missing\.js/.test(r['/abs.html'].errors) && r['/abs.html'].code === 1, '없는 파일(절대경로 깨짐)은 오류로', r['/abs.html'].errors);
 ok(/이름을 못/.test(r['/nameless.html'].nameless) && r['/nameless.html'].code === 0, '아이콘만 있는 단추는 알리되 ✗ 로 세지 않음', r['/nameless.html'].text);
 ok(!r['/placeholder.html'].nameless, 'placeholder 는 이름으로 침', r['/placeholder.html'].nameless);
+ok(marks['/good.html']?.[0] === '1' && marks['/after-cookie.txt']?.[0] === '1', '점검하는 페이지의 출처로 가는 요청에 X-Home-Test: 1', JSON.stringify(marks['/good.html']));
+ok(marks['/after-cookie.txt']?.[1] === 'k=v', '머리를 붙여도 쿠키는 그대로 감', JSON.stringify(marks['/after-cookie.txt']));
 const run = (...a) => new Promise(res => { const c = spawn(process.execPath, [TOOL, ...a]); let t = ''; c.stderr.on('data', d => { t += d; }); c.on('close', code => res({ code, t })); });
 const help = await run('--help'), odd = await run('gisa', '--wiat', '300'), two = await run('gisa', 'mascot');
 ok(help.code === 0 && /쓰는 법/.test(help.t), '--help 는 쓰는 법과 종료 0', help.code + help.t);
