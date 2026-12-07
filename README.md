@@ -58,6 +58,12 @@ cd jjw-ai-skills
 | [ai-mistake-log](skills/ai-mistake-log/) | AI 가 사고를 쳤을 때. 경위를 기록하고, 다시 안 하도록 규칙을 모든 세션이 읽는 전역 지침에 넣어요. 명령 모양으로 막을 수 있는 실수는 실행 전에 거부하는 훅까지 걸어요. 기록은 저장소 밖(`~/.claude/mistakes/`)에 둬요 |
 | [create-another-rc-session](skills/create-another-rc-session/) | 폰(Remote Control)에서 다른 폴더로 옮길 수 없을 때. 그 폴더에서 새 세션을 띄워 줍니다 |
 
+### 글쓰기
+
+| 스킬 | 언제 쓰나 |
+|---|---|
+| [jjw-glossary](skills/jjw-glossary/) | AI 가 쓴 문서에 어색한 용어·외래어·약어가 섞였을 때. 내가 한 번 고친 표현을 사전으로 모아 두고 그대로 바꾸게 해요. 파일을 주면 걸리는 곳을 고친 문장과 함께 보여줘요 |
+
 ### 터미널(cmux)
 
 | 스킬 | 언제 쓰나 |
