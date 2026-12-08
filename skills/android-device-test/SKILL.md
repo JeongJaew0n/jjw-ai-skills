@@ -135,6 +135,8 @@ USB 를 빼야 하고, 카운터 눈금 때문에 조건당 30분이 필요해.
 |---|---|
 | `TYPE_APPLICATION_OVERLAY` 창이 상태바·내비바를 못 덮음 | `overlay-window-cannot-cover-status-bar.md` |
 | 재설치·force-stop 뒤 접근성 서비스가 조용히 꺼짐 | `accessibility-service-silently-disabled-by-reinstall.md` |
+| 접근성 서비스를 이어 붙였더니 목록이 `null` 로 지워짐 (zsh `$cur:c`) | `zsh-colon-modifier-breaks-accessibility-services-append.md` |
+| 접근성 서비스(Activity 없음)에서 Choreographer 프레임 콜백이 안 옴 — 숨긴 오버레이가 그대로 남음 (Galaxy) | `choreographer-frame-never-comes-in-background-accessibility-service.md` |
 | uiautomator 덤프에 화면에 없는 UI 가 있음 · 덤프하는 동안 접근성 서비스가 빠짐 | `uiautomator-dump-shows-ui-not-on-screen.md` |
 | adb 로 비공개 서비스 시작 시 `Requires permission not exported` | `adb-cannot-start-non-exported-service.md` |
 | 무선 adb `Connection refused` (폰이 잠든 뒤) | `adb-wireless-connection-refused-after-phone-sleeps.md` |
@@ -151,6 +153,7 @@ USB 를 빼야 하고, 카운터 눈금 때문에 조건당 30분이 필요해.
 | RESUME 직후 옛 설정값으로 동작 (`collectAsStateWithLifecycle`) | `compose-state-stale-right-after-resume.md` |
 | `launch { 저장 }` 직후 `stopSelf()` 하면 저장이 사라짐 | `datastore-write-lost-when-service-stops-right-after-launch.md` |
 | 시계 패턴에서 앞자리 0 이 빠지고 `java.time` 이 예외 | `icu-time-pattern-loses-leading-zero-and-breaks-java-time.md` |
+| 오버레이 창 ComposeView 가 붙자마자 `ViewTreeLifecycleOwner not found` | `compose-overlay-viewtreelifecycleowner-not-found-on-root.md` |
 
 새로 찾은 함정은 그 프로젝트의 `docs/troubleshootings/` 에 먼저 남겨. 어느 앱에서도 참이면 이 `references/` 에도 앱 이름을 빼고 옮겨.
 

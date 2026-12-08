@@ -20,6 +20,9 @@ adb shell settings put secure accessibility_enabled 1
 adb shell dumpsys accessibility | grep -c 'label='   # 1 이어야 한다
 ```
 
+다른 앱의 접근성 서비스가 이미 켜져 있으면 덮어쓰지 말고 이어 붙인다. zsh 에서는 반드시 `"${cur}:$SVC"` (중괄호) —
+`"$cur:..."` 는 콜론 뒤 글자를 수식자로 먹어 목록이 통째로 지워진다(`zsh-colon-modifier-breaks-accessibility-services-append.md`).
+
 ## 재발 방지
 설치 스크립트 끝에 위 세 줄을 붙인다. adb 아티팩트가 아니라 **실사용에도 걸린다** — 사용자가
 앱을 강제 종료하면 같은 상태가 된다.
