@@ -25,13 +25,14 @@ cd jjw-ai-skills
 
 - **`/스킬이름`** 또는 **`$스킬이름`** 으로 부릅니다. 예: `/diagnose 저장 버튼 누르면 500 에러`
 - 대부분은 **슬래시로 불러야만** 움직이는 수동 스킬이에요. 이름만 말하면("diagnose 로 봐줘") AI 가 알아서 실행하지 않고, 슬래시로 불러 달라고 안내해요. 무거운 절차가 엉뚱한 때 시작되지 않게 하려는 거예요.
-- 몇 개는 **필요하면 AI 가 알아서 쓰는** 자동 스킬이에요. 지금은 `cmux-where`, `tailnet-home`, `android-device-test`, `jjw-app-init`, `jjw-glossary` 다섯 개입니다.
+- 몇 개는 **필요하면 AI 가 알아서 쓰는** 자동 스킬이에요. 지금은 `cmux-where`, `tailnet-home`, `android-device-test`, `jjw-app-init`, `jjw-glossary`, `ai-plan-docs` 여섯 개입니다.
   - "왼쪽 터미널에 물어봐" 라고 하면 `cmux-where` 로 위치부터 알아내요.
   - "테일넷 스킬 참조해" 라고 하면 `tailnet-home` 을 써요.
   - "폰에서 확인해" 라고 하면 `android-device-test` 의 절차와 함정 목록을 따라요.
   - "새 프로젝트 만들자" 라고 하면 `jjw-app-init` 이 초기 세팅을 할지와 git·커밋·브랜치 규칙을 먼저 물어요.
   - 한국어 문서를 쓰거나 다듬을 때는 `jjw-glossary` 사전대로 표현을 골라요.
-  - 알아서 하는 건 조회·확인까지예요. 무언가를 바꾸는 일(다른 터미널에 입력하기, 앱 올리기, 기기에 탭 보내기, 프로젝트 파일 만들기, 있는 문서 고치기)은 직접 요청했거나 확인했을 때만 해요.
+  - "남은 계획 뭐 있어" 라고 하면 `ai-plan-docs` 가 `docs/plans/` 의 계획이 어디까지 됐는지 세어 줘요. 계획을 쓰거나 이어갈 때도 그 스킬의 템플릿과 절차를 따라요.
+  - 알아서 하는 건 조회·확인까지예요. 무언가를 바꾸는 일(다른 터미널에 입력하기, 앱 올리기, 기기에 탭 보내기, 프로젝트 파일 만들기, 있는 문서 고치기, 계획 폴더를 새로 만들거나 마감하기)은 직접 요청했거나 확인했을 때만 해요. 다만 프로젝트 규칙이 "계획을 먼저 쓴다" 고 정해 둔 저장소에서는 여러 단계짜리 작업을 시작할 때 계획 폴더를 만들어요.
 - 어떤 스킬을 자동으로 둘지 정하는 기준은 [AGENTS.md](AGENTS.md) 에 있어요.
 
 ## 어떤 스킬이 있나
@@ -44,7 +45,7 @@ cd jjw-ai-skills
 |---|---|
 | [jjw-app-init](skills/jjw-app-init/) | 새 프로젝트를 시작할 때. git 규칙·`docs/` 골격·README·CLAUDE.md 같은 첫 세팅을 물어보며 한 번에 끝냅니다. 새 프로젝트를 만들면 부르지 않아도 먼저 물어봐요 |
 | [jjw-ai-interview-decision](skills/jjw-ai-interview-decision/) | 기능을 만들기 **전에**. 코드를 읽고 맥락별 설계를 쓴 뒤, 숨은 결정을 `Q-A1` · `P1` 처럼 번호 붙은 질문으로 뽑아 하나씩 함께 정하고 `docs/plans/` 에 남깁니다 |
-| [ai-plan-docs](skills/ai-plan-docs/) | 작업 계획을 `docs/plans/` 에 남겨 두고 싶을 때. 다음 세션에서 그대로 이어서 할 수 있습니다 |
+| [ai-plan-docs](skills/ai-plan-docs/) | 여러 단계짜리 작업의 계획을 `docs/plans/` 에 남기고, 이어받고, 마감할 때. 끝났는지를 무엇으로 확인하는지까지 적어 두고, 열린 계획이 어디까지 됐는지는 스크립트가 세어 줘요. 말로 불러도 돼요 |
 | [review-code-intent](skills/review-code-intent/) | PR 을 리뷰할 때. "왜 만들었나 / 안전한가 / 의도대로 됐나" 세 갈래로 나눠 `docs/reviews/` 에 문서로 남깁니다 |
 | [diagnose](skills/diagnose/) | 버그를 잡을 때. 원인을 찾기 전에는 고치지 않고, 찾은 원인은 기록으로 남겨 다음에 다시 겪지 않게 합니다 |
 
