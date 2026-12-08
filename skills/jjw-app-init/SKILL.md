@@ -310,4 +310,4 @@ docs/
 
 ## 다른 스킬과의 관계
 
-`docs/plans/<slug>/` 의 세 파일(`spec.md`·`context.md`·`checklist.md`)은 `ai-plan-docs` 가 채우는 구조랑 같아. 이 스킬은 자리를 만들고, 내용은 그 스킬이 써.
+`docs/plans/<slug>/` 의 세 파일(`spec.md`·`context.md`·`checklist.md`)은 `ai-plan-docs` 가 채우는 구조랑 같아. 이 스킬은 자리를 만들고, 내용은 그 스킬이 써. `scaffold.py` 가 넣는 `docs/plans/README.md` 는 그 스킬의 형식을 요약한 거라, 그쪽 형식이 바뀌면 여기 문구도 같이 고쳐.
