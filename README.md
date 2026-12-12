@@ -25,13 +25,14 @@ cd jjw-ai-skills
 
 - **`/스킬이름`** 또는 **`$스킬이름`** 으로 부릅니다. 예: `/diagnose 저장 버튼 누르면 500 에러`
 - 대부분은 **슬래시로 불러야만** 움직이는 수동 스킬이에요. 이름만 말하면("diagnose 로 봐줘") AI 가 알아서 실행하지 않고, 슬래시로 불러 달라고 안내해요. 무거운 절차가 엉뚱한 때 시작되지 않게 하려는 거예요.
-- 몇 개는 **필요하면 AI 가 알아서 쓰는** 자동 스킬이에요. 지금은 `cmux-where`, `tailnet-home`, `android-device-test`, `jjw-app-init`, `jjw-glossary`, `ai-plan-docs` 여섯 개입니다.
+- 몇 개는 **필요하면 AI 가 알아서 쓰는** 자동 스킬이에요. 지금은 `cmux-where`, `tailnet-home`, `android-device-test`, `jjw-app-init`, `jjw-glossary`, `ai-plan-docs`, `jjw-only-human` 일곱 개입니다.
   - "왼쪽 터미널에 물어봐" 라고 하면 `cmux-where` 로 위치부터 알아내요.
   - "테일넷 스킬 참조해" 라고 하면 `tailnet-home` 을 써요.
   - "폰에서 확인해" 라고 하면 `android-device-test` 의 절차와 함정 목록을 따라요.
   - "새 프로젝트 만들자" 라고 하면 `jjw-app-init` 이 초기 세팅을 할지와 git·커밋·브랜치 규칙을 먼저 물어요.
   - 한국어 문서를 쓰거나 다듬을 때는 `jjw-glossary` 사전대로 표현을 골라요.
   - "남은 계획 뭐 있어" 라고 하면 `ai-plan-docs` 가 `docs/plans/` 의 계획이 어디까지 됐는지 세어 줘요. 계획을 쓰거나 이어갈 때도 그 스킬의 템플릿과 절차를 따라요.
+  - 로그인·OAuth 동의·잠금 해제·권한 창·공개 배포처럼 사람이 해야 하는 일을 만나면 `jjw-only-human` 목록을 보고, 우회하지 않고 무엇을 어디서 하면 되는지 정리해서 넘겨요.
   - 알아서 하는 건 조회·확인까지예요. 무언가를 바꾸는 일(다른 터미널에 입력하기, 앱 올리기, 기기에 탭 보내기, 프로젝트 파일 만들기, 있는 문서 고치기, 계획 폴더를 새로 만들거나 마감하기)은 직접 요청했거나 확인했을 때만 해요. 다만 프로젝트 규칙이 "계획을 먼저 쓴다" 고 정해 둔 저장소에서는 여러 단계짜리 작업을 시작할 때 계획 폴더를 만들어요.
 - 어떤 스킬을 자동으로 둘지 정하는 기준은 [AGENTS.md](AGENTS.md) 에 있어요.
 
@@ -58,6 +59,7 @@ cd jjw-ai-skills
 | [ai-skill-integration](skills/ai-skill-integration/) | Claude 와 Codex 에 설치된 스킬이 서로 달라졌을 때. 어느 쪽이 최신인지 근거를 보여주고, 고른 방향으로 맞춥니다 |
 | [claude-sessions](skills/claude-sessions/) | "지금 다른 Claude 세션 돌고 있나?" 이 맥의 세션을 모두 찾아 폴더·작업 중/대기·마지막 활동을 표로 보여줍니다. 읽기만 해요 |
 | [ai-mistake-log](skills/ai-mistake-log/) | AI 가 사고를 쳤을 때. 경위를 기록하고, 다시 안 하도록 규칙을 모든 세션이 읽는 전역 지침에 넣어요. 명령 모양으로 막을 수 있는 실수는 실행 전에 거부하는 훅까지 걸어요. 기록은 저장소 밖(`~/.claude/mistakes/`)에 둬요 |
+| [jjw-only-human](skills/jjw-only-human/) | AI 가 대신하면 안 되거나 못 하는 일의 목록. 로그인·동의·비밀번호·잠금 해제·권한 창·결제·공개 배포·눈 확인 같은 일을 만나면, 왜 사람 몫인지(법·약관·OS 설계 근거)와 무엇을 어디서 하면 되는지 정리해서 넘겨요. 사람 몫처럼 보이지만 AI 가 해도 되는 일도 적어 둬요. 말로 불러도 돼요 |
 | [create-another-rc-session](skills/create-another-rc-session/) | 폰(Remote Control)에서 다른 폴더로 옮길 수 없을 때. 그 폴더에서 새 세션을 띄워 줍니다 |
 
 ### 글쓰기
