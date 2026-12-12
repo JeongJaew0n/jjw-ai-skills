@@ -46,6 +46,7 @@ cd jjw-ai-skills
 |---|---|
 | [jjw-app-init](skills/jjw-app-init/) | 새 프로젝트를 시작할 때. git 규칙·`docs/` 골격·README·CLAUDE.md 같은 첫 세팅을 물어보며 한 번에 끝냅니다. 새 프로젝트를 만들면 부르지 않아도 먼저 물어봐요 |
 | [jjw-ai-interview-decision](skills/jjw-ai-interview-decision/) | 기능을 만들기 **전에**. 코드를 읽고 맥락별 설계를 쓴 뒤, 숨은 결정을 `Q-A1` · `P1` 처럼 번호 붙은 질문으로 뽑아 하나씩 함께 정하고 `docs/plans/` 에 남깁니다 |
+| [jjw-autobuild](skills/jjw-autobuild/) | 한 문장짜리 아이디어·문제만 주고 끝까지 맡길 때. 직접 웹에서 조사하고, 범위와 UX를 정하고, 구현하고, 실제로 써 보며 검증한 뒤 근거와 함께 보고해요. 따로 떨어진 서브에이전트에서 돌아요. `/jjw-autobuild <만들 것>` 으로만 불러요 |
 | [ai-plan-docs](skills/ai-plan-docs/) | 여러 단계짜리 작업의 계획을 `docs/plans/` 에 남기고, 이어받고, 마감할 때. 끝났는지를 무엇으로 확인하는지까지 적어 두고, 열린 계획이 어디까지 됐는지는 스크립트가 세어 줘요. 말로 불러도 돼요 |
 | [review-code-intent](skills/review-code-intent/) | PR 을 리뷰할 때. "왜 만들었나 / 안전한가 / 의도대로 됐나" 세 갈래로 나눠 `docs/reviews/` 에 문서로 남깁니다 |
 | [diagnose](skills/diagnose/) | 버그를 잡을 때. 원인을 찾기 전에는 고치지 않고, 찾은 원인은 기록으로 남겨 다음에 다시 겪지 않게 합니다 |
