@@ -25,7 +25,7 @@ cd jjw-ai-skills
 
 - **`/스킬이름`** 또는 **`$스킬이름`** 으로 부릅니다. 예: `/diagnose 저장 버튼 누르면 500 에러`
 - 대부분은 **슬래시로 불러야만** 움직이는 수동 스킬이에요. 이름만 말하면("diagnose 로 봐줘") AI 가 알아서 실행하지 않고, 슬래시로 불러 달라고 안내해요. 무거운 절차가 엉뚱한 때 시작되지 않게 하려는 거예요.
-- 몇 개는 **필요하면 AI 가 알아서 쓰는** 자동 스킬이에요. 지금은 `cmux-where`, `tailnet-home`, `android-device-test`, `jjw-app-init`, `jjw-glossary`, `ai-plan-docs`, `jjw-only-human` 일곱 개입니다.
+- 몇 개는 **필요하면 AI 가 알아서 쓰는** 자동 스킬이에요. 지금은 `cmux-where`, `tailnet-home`, `android-device-test`, `jjw-app-init`, `jjw-glossary`, `ai-plan-docs`, `jjw-only-human`, `jjw-autobuild` 여덟 개입니다.
   - "왼쪽 터미널에 물어봐" 라고 하면 `cmux-where` 로 위치부터 알아내요.
   - "테일넷 스킬 참조해" 라고 하면 `tailnet-home` 을 써요.
   - "폰에서 확인해" 라고 하면 `android-device-test` 의 절차와 함정 목록을 따라요.
@@ -33,6 +33,7 @@ cd jjw-ai-skills
   - 한국어 문서를 쓰거나 다듬을 때는 `jjw-glossary` 사전대로 표현을 골라요.
   - "남은 계획 뭐 있어" 라고 하면 `ai-plan-docs` 가 `docs/plans/` 의 계획이 어디까지 됐는지 세어 줘요. 계획을 쓰거나 이어갈 때도 그 스킬의 템플릿과 절차를 따라요.
   - 로그인·OAuth 동의·잠금 해제·권한 창·공개 배포처럼 사람이 해야 하는 일을 만나면 `jjw-only-human` 목록을 보고, 우회하지 않고 무엇을 어디서 하면 되는지 정리해서 넘겨요.
+  - "이 앱 만들어 줘" 처럼 새 앱·제품을 통째로 맡기거나 "autobuild 로 해" 라고 하면 `jjw-autobuild` 로 조사부터 구현·검증까지 해요. 버그 수정·작은 변경·리뷰에는 쓰지 않아요.
   - 알아서 하는 건 조회·확인까지예요. 무언가를 바꾸는 일(다른 터미널에 입력하기, 앱 올리기, 기기에 탭 보내기, 프로젝트 파일 만들기, 있는 문서 고치기, 계획 폴더를 새로 만들거나 마감하기)은 직접 요청했거나 확인했을 때만 해요. 다만 프로젝트 규칙이 "계획을 먼저 쓴다" 고 정해 둔 저장소에서는 여러 단계짜리 작업을 시작할 때 계획 폴더를 만들어요.
 - 어떤 스킬을 자동으로 둘지 정하는 기준은 [AGENTS.md](AGENTS.md) 에 있어요.
 
@@ -46,7 +47,7 @@ cd jjw-ai-skills
 |---|---|
 | [jjw-app-init](skills/jjw-app-init/) | 새 프로젝트를 시작할 때. git 규칙·`docs/` 골격·README·CLAUDE.md 같은 첫 세팅을 물어보며 한 번에 끝냅니다. 새 프로젝트를 만들면 부르지 않아도 먼저 물어봐요 |
 | [jjw-ai-interview-decision](skills/jjw-ai-interview-decision/) | 기능을 만들기 **전에**. 코드를 읽고 맥락별 설계를 쓴 뒤, 숨은 결정을 `Q-A1` · `P1` 처럼 번호 붙은 질문으로 뽑아 하나씩 함께 정하고 `docs/plans/` 에 남깁니다 |
-| [jjw-autobuild](skills/jjw-autobuild/) | 한 문장짜리 아이디어·문제만 주고 끝까지 맡길 때. 직접 웹에서 조사하고, 범위와 UX를 정하고, 구현하고, 실제로 써 보며 검증한 뒤 근거와 함께 보고해요. 따로 떨어진 서브에이전트에서 돌아요. `/jjw-autobuild <만들 것>` 으로만 불러요 |
+| [jjw-autobuild](skills/jjw-autobuild/) | 한 문장짜리 아이디어·문제만 주고 끝까지 맡길 때. 직접 웹에서 조사하고, 범위와 UX를 정하고, 구현하고, 실제로 써 보며 검증한 뒤 근거와 함께 보고해요. 따로 떨어진 서브에이전트에서 돌아요. 새 앱을 통째로 맡기거나 "autobuild 로 해" 라고 말로 불러도 돼요 |
 | [ai-plan-docs](skills/ai-plan-docs/) | 여러 단계짜리 작업의 계획을 `docs/plans/` 에 남기고, 이어받고, 마감할 때. 끝났는지를 무엇으로 확인하는지까지 적어 두고, 열린 계획이 어디까지 됐는지는 스크립트가 세어 줘요. 말로 불러도 돼요 |
 | [review-code-intent](skills/review-code-intent/) | PR 을 리뷰할 때. "왜 만들었나 / 안전한가 / 의도대로 됐나" 세 갈래로 나눠 `docs/reviews/` 에 문서로 남깁니다 |
 | [diagnose](skills/diagnose/) | 버그를 잡을 때. 원인을 찾기 전에는 고치지 않고, 찾은 원인은 기록으로 남겨 다음에 다시 겪지 않게 합니다 |

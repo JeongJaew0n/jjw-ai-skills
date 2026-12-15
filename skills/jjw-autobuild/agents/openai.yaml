@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $jjw-autobuild."
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true
